@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { assertAdmin, type Handler } from "../router";
 import { jsonResponse, errorResponse } from "../envelope";
-import { enqueueModeWebhooks } from "../../publisher/enqueue";
 
 const Req = z.object({}).optional();
 
@@ -11,9 +10,7 @@ export const pauseHandler: Handler = async (req, ctx) => {
   const parsed = Req.safeParse(body);
   if (!parsed.success) return errorResponse(400, "invalid_request", parsed.error.message, ctx.requestId);
 
-  const wasPaused = ctx.modeController.isPaused();
   ctx.modeController.pause();
-  if (!wasPaused) enqueueModeWebhooks(ctx.db, ctx.config.adapters ?? {}, "paused");
 
   return jsonResponse(200, { mode: "paused" });
 };

@@ -378,5 +378,8 @@ describe("Flow 7: limit/quota -> pause", () => {
     expect((await h.api("GET", "/v1/status", undefined, { Authorization: `Bearer ${ADMIN_TOKEN}` })).body.mode).toBe("running");
     h.runtime.emitRateLimit(sid, "rejected", { rate_limit_type: "five_hour", utilization: 1 });
     expect((await h.api("GET", "/v1/status", undefined, { Authorization: `Bearer ${ADMIN_TOKEN}` })).body.mode).toBe("paused");
+    // Adapters hear about a pause nobody asked for, same as an operator's.
+    const queued = h.db.raw.query("SELECT COUNT(*) AS n FROM webhook_queue WHERE event_type = 'paused'").get() as { n: number };
+    expect(queued.n).toBe(2); // one per configured adapter
   }, 15_000);
 });
