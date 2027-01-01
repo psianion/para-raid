@@ -5,6 +5,7 @@ import { createDb } from "../../db";
 import { createEventBus } from "../../events/bus";
 import { createFakeRuntime } from "../../worker/fake";
 import { createModeController } from "../../limit/mode-controller";
+import { enqueueModeWebhooks } from "../../publisher/enqueue";
 import { createDispatcher } from "../../sessions/dispatcher";
 import type { HandlerCtx } from "../router";
 import type { ParaRaidConfig } from "../../types";
@@ -19,12 +20,12 @@ function makeCtx(overrides: Partial<HandlerCtx> = {}): HandlerCtx {
   const db = createDb(":memory:");
   const bus = createEventBus();
   const runtime = createFakeRuntime(bus);
-  const modeController = createModeController();
   const dispatcher = createDispatcher({ maxConcurrentTurns: 3, onDispatch: async () => "stub" });
   const config = {
     daemon: { socket_path: "/tmp/x.sock", data_dir: TMP },
     adapters: { test: { webhook_url: "http://x/hook", token: "t1" } },
   } as unknown as ParaRaidConfig;
+  const modeController = createModeController((mode) => enqueueModeWebhooks(db, config.adapters ?? {}, mode));
   return {
     db, bus, runtime, modeController, dispatcher, config,
     logger: NOOP_LOGGER,

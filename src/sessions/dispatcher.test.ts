@@ -67,3 +67,18 @@ test("dispatcher returns the onDispatch result", async () => {
   expect(r).toBe("reply-for-t-x");
   d.stop();
 });
+
+test("onStart fires when a turn leaves the queue, not when it is queued", async () => {
+  const started: string[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  const d = createDispatcher({ maxConcurrentTurns: 1, onDispatch: async () => { await gate; return "ok"; } });
+
+  const first = d.enqueue({ ...job("s1", "t1"), onStart: () => started.push("t1") });
+  const second = d.enqueue({ ...job("s2", "t2"), onStart: () => started.push("t2") });
+  expect(started).toEqual(["t1"]);
+
+  release();
+  await Promise.all([first, second]);
+  expect(started).toEqual(["t1", "t2"]);
+});

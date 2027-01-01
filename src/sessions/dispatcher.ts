@@ -28,6 +28,7 @@ export function createDispatcher(opts: DispatcherOpts) {
 
       (async () => {
         try {
+          entry.job.onStart?.();
           const result = await onDispatch(entry.job);
           entry.resolve(result);
         } catch (err) {

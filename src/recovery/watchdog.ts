@@ -2,20 +2,23 @@ import { rmSync } from "fs";
 import type { Db } from "../db";
 import type { WorkerRuntime } from "../worker/runtime";
 import type { Logger } from "../logger";
+import type { ParaRaidConfig } from "../types";
 import { enqueueWebhook } from "../publisher/enqueue";
 
 export interface WatchdogCtx {
   db: Db;
   runtime: WorkerRuntime;
   logger: Logger;
+  config: Pick<ParaRaidConfig, "concurrency">;
 }
 
 export interface Watchdog {
   stop: () => void;
 }
 
-// ponytail: matches recovery.grace_window_ms; upgrade path = per-session turn_timeout config.
-const STALE_TURN_THRESHOLD_MS = 10 * 60_000;
+// The turn runner already ends a turn at concurrency.turn_timeout_ms. A turn
+// still open this long after that means the runner itself failed.
+const STUCK_TURN_MARGIN_MS = 5 * 60_000;
 
 interface LiveSessionRow {
   id: string;
@@ -33,7 +36,7 @@ interface LiveSessionRow {
  * reason `external_kill`.
  *
  * Tier-1 (hung-but-alive): for sessions that pass tier-0, a turn stuck in
- * `dispatching` past STALE_TURN_THRESHOLD_MS is reaped via the same path with
+ * `dispatching` past turn_timeout_ms + STUCK_TURN_MARGIN_MS is reaped via the same path with
  * reason `stuck_turn` so adapters can tell it apart from `external_kill`.
  */
 function reap(
@@ -88,7 +91,7 @@ export async function watchdogTick(ctx: WatchdogCtx): Promise<void> {
             AND COALESCE(dispatched_at, created_at) < ?
           LIMIT 1`
       )
-      .get(sess.id, Date.now() - STALE_TURN_THRESHOLD_MS);
+      .get(sess.id, Date.now() - ctx.config.concurrency.turn_timeout_ms - STUCK_TURN_MARGIN_MS);
     if (stuck) reap(ctx, sess, "stuck_turn");
   }
 }

@@ -30,6 +30,13 @@ test("renderConfig leaves min_version alone when the installed version is unknow
   expect(out).toContain(`min_version = "2.1.259"`);
 });
 
+test("renderConfig swaps the XDG socket path for one Windows can expand", () => {
+  const example = `[daemon]\nsocket_path = "$XDG_RUNTIME_DIR/para-raid.sock"\n`;
+  const opts = { version: "", token: "T", secret: "S" };
+  expect(renderConfig(example, { ...opts, platform: "win32" })).toContain(`socket_path = "~/.config/para-raid/para-raid.sock"`);
+  expect(renderConfig(example, { ...opts, platform: "linux" })).toBe(example);
+});
+
 test("renderConfig preserves comments and leaves [adapters] untouched", () => {
   const out = renderConfig(EXAMPLE, { version: "9.0.0", token: "T", secret: "S" });
   expect(out).toContain(`# "none" | "bearer" | "mtls"`);            // comment kept

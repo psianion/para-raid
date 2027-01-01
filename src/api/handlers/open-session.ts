@@ -89,8 +89,10 @@ export const openSessionHandler: Handler = async (req, ctx) => {
       ctx.db.raw.run("UPDATE sessions SET status = 'live', updated_at = ? WHERE id = ?", [Date.now(), sessionId]);
       enqueueWebhook(ctx.db, { eventType: "session_live", sessionId, adapterId, webhookUrl, payload: { session_id: sessionId } });
 
-      ctx.db.raw.run("UPDATE turns SET status = 'dispatching', dispatched_at = ? WHERE id = ?", [Date.now(), turnId]);
-      const reply = await ctx.dispatcher.enqueue({ session_id: sessionId, turn_id: turnId, prompt: data.prompt });
+      const reply = await ctx.dispatcher.enqueue({
+        session_id: sessionId, turn_id: turnId, prompt: data.prompt,
+        onStart: () => ctx.db.raw.run("UPDATE turns SET status = 'dispatching', dispatched_at = ? WHERE id = ?", [Date.now(), turnId]),
+      });
       ctx.db.raw.run("UPDATE turns SET status = 'completed', completed_at = ? WHERE id = ?", [Date.now(), turnId]);
       enqueueWebhook(ctx.db, { eventType: "turn_replied", sessionId, adapterId, webhookUrl, payload: { session_id: sessionId, turn_id: turnId, reply } });
     } catch (err) {

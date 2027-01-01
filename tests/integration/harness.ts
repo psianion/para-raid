@@ -14,7 +14,7 @@ import { createRouter } from "../../src/api/router";
 import { routes } from "../../src/api/routes";
 import { runTurn } from "../../src/sessions/turn-runner";
 import { launchDefaults } from "../../src/sessions/launcher";
-import { enqueueWebhook } from "../../src/publisher/enqueue";
+import { enqueueModeWebhooks, enqueueWebhook } from "../../src/publisher/enqueue";
 import type { ParaRaidConfig } from "../../src/types";
 import type { WorkerEvent } from "../../src/worker/runtime";
 
@@ -79,8 +79,6 @@ export async function createHarness(opts?: {
   const bus = createEventBus();
   const runtime = createFakeRuntime(bus);
   const log = { info: () => {}, warn: () => {}, error: () => {} } as any;
-  const modeController = createModeController();
-
   const dispatcher = createDispatcher({
     maxConcurrentTurns: 3,
     onDispatch: (job) =>
@@ -89,7 +87,7 @@ export async function createHarness(opts?: {
 
   const config: ParaRaidConfig = {
     daemon: { data_dir: root, socket_path: `${root}/api.sock` } as any,
-    concurrency: { max_concurrent_turns: 3, max_total_sessions: 10 } as any,
+    concurrency: { max_concurrent_turns: 3, max_total_sessions: 10, turn_timeout_ms: 5_000 } as any,
     recovery: { grace_window_ms: opts?.graceWindowMs ?? 200 } as any,
     publisher: { retry_window_ms: 60_000, backoff_ms: [50] } as any,
     limit: { warning_regex: "approaching", pause_on_rate_limit: true } as any,
@@ -101,6 +99,8 @@ export async function createHarness(opts?: {
       other: { webhook_url: webhookUrl, token: OTHER_ADAPTER_TOKEN },
     } as any,
   } as any;
+
+  const modeController = createModeController((mode) => enqueueModeWebhooks(db, config.adapters ?? {}, mode));
 
   // Workers are fakes: no need to watch 1.5s for an early exit per launch.
   launchDefaults.readyGraceMs = 30;

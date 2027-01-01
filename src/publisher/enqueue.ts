@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import type { Db } from "../db";
-import type { WebhookEventType } from "../types";
+import type { DaemonMode, WebhookEventType } from "../types";
 
 /**
  * The single place that writes a row to `webhook_queue`. Every handler and
@@ -42,11 +42,12 @@ export function enqueueWebhook(
 export function enqueueModeWebhooks(
   db: Db,
   adapters: Record<string, { webhook_url: string }>,
-  eventType: "paused" | "resumed",
+  mode: DaemonMode,
 ): void {
   const at = Date.now();
+  const eventType = mode === "paused" ? "paused" : "resumed";
   for (const [adapterId, cfg] of Object.entries(adapters)) {
     if (!cfg.webhook_url) continue;
-    enqueueWebhook(db, { eventType, sessionId: null, adapterId, webhookUrl: cfg.webhook_url, payload: { mode: eventType === "paused" ? "paused" : "running", at } });
+    enqueueWebhook(db, { eventType, sessionId: null, adapterId, webhookUrl: cfg.webhook_url, payload: { mode, at } });
   }
 }

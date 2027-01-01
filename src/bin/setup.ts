@@ -12,13 +12,16 @@ export function genSecret(): string {
 
 /** Turn config.example.toml into a ready config: pin the minimum claude version
  *  to the one installed, and in the [auth]/[signing] sections only, flip mode
- *  and inject the secrets. Comments and every other section (incl. [adapters])
+ *  and inject the secrets. Windows has no XDG_RUNTIME_DIR, so there the socket
+ *  goes next to the config. Comments and every other section (incl. [adapters])
  *  are preserved verbatim. */
-export function renderConfig(example: string, opts: { version: string; token: string; secret: string }): string {
+export function renderConfig(example: string, opts: { version: string; token: string; secret: string; platform?: string }): string {
+  const { platform = process.platform } = opts;
   let section = "";
   return example.split("\n").map((line) => {
     const m = line.match(/^\[([^\]]+)\]/);
     if (m) { section = m[1]; return line; }
+    if (platform === "win32" && /^socket_path\s*=/.test(line)) return `socket_path = "~/.config/para-raid/para-raid.sock"`;
     if (/^min_version\s*=/.test(line) && opts.version) return `min_version = "${opts.version}"`;
     if (section === "auth") {
       if (/^mode\s*=\s*"none"/.test(line)) return line.replace('"none"', '"bearer"');

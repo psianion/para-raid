@@ -148,4 +148,6 @@ export interface DispatchJob {
   session_id: string;
   turn_id: string;
   prompt: string;
+  /** Called when the turn leaves the queue and starts running. */
+  onStart?: () => void;
 }

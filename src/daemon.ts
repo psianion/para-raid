@@ -20,7 +20,7 @@ import { createRouter } from "./api/router";
 import { routes } from "./api/routes";
 import { createLogger } from "./logger";
 import { runTurn } from "./sessions/turn-runner";
-import { enqueueWebhook } from "./publisher/enqueue";
+import { enqueueModeWebhooks, enqueueWebhook } from "./publisher/enqueue";
 import type { WorkerEvent } from "./worker/runtime";
 
 async function main() {
@@ -64,7 +64,7 @@ async function main() {
     model: config.claude.model || undefined,
     extraArgs: config.claude.extra_args,
   });
-  const modeController = createModeController();
+  const modeController = createModeController((mode) => enqueueModeWebhooks(db, config.adapters ?? {}, mode));
   // Quota self-pause: scan each completed turn's reply for claude's usage-limit
   // warnings and pause the daemon so it stops spending quota. (Empty pattern → off.)
   const limitRegex = compileWarningRegex(config.limit.warning_regex);

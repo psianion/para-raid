@@ -13,6 +13,16 @@ test("mode controller starts running, can pause and resume", () => {
   expect(mc.isPaused()).toBe(false);
 });
 
+test("onChange fires once per real transition", () => {
+  const seen: string[] = [];
+  const mc = createModeController((mode) => seen.push(mode));
+  mc.resume(); // already running
+  mc.pause();
+  mc.pause();
+  mc.resume();
+  expect(seen).toEqual(["paused", "running"]);
+});
+
 test("warning scanner detects quota warning", () => {
   expect(scanForWarning("You are approaching your usage limit", /approaching\s+your.*limit/i)).toBe(true);
 });

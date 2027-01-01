@@ -46,14 +46,14 @@ export const sendTurnHandler: Handler = async (req, ctx) => {
   // text when claude leaves `result` empty.
   (async () => {
     try {
-      ctx.db.raw.run(
-        "UPDATE turns SET status = 'dispatching', dispatched_at = ? WHERE id = ?",
-        [Date.now(), turnId],
-      );
       const reply = await ctx.dispatcher.enqueue({
         session_id: data.session_id,
         turn_id: turnId,
         prompt: data.prompt,
+        onStart: () => ctx.db.raw.run(
+          "UPDATE turns SET status = 'dispatching', dispatched_at = ? WHERE id = ?",
+          [Date.now(), turnId],
+        ),
       });
 
       ctx.db.raw.run(
