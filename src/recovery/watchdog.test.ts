@@ -19,10 +19,11 @@ beforeEach(() => {
   mkdirSync(TMP, { recursive: true });
 });
 
-function makeCtx(): WatchdogCtx & { runtime: FakeRuntime } {
+function makeCtx(turnTimeoutMs = 5 * 60_000): WatchdogCtx & { runtime: FakeRuntime } {
   const db = createDb(":memory:");
   const runtime = createFakeRuntime(createEventBus());
-  return { db, runtime, logger: NOOP_LOGGER };
+  const config = { concurrency: { max_concurrent_turns: 3, max_total_sessions: 10, turn_timeout_ms: turnTimeoutMs } };
+  return { db, runtime, logger: NOOP_LOGGER, config };
 }
 
 function insertLiveSession(ctx: WatchdogCtx, id: string, cwd: string): void {
@@ -90,6 +91,25 @@ test("watchdog: leaves a live session with a recently-dispatched turn alone", as
     .get(sessionId);
   expect(row?.status).toBe("live");
   expect(ctx.db.raw.query<{ event_type: string }, []>("SELECT event_type FROM webhook_queue").all()).toHaveLength(0);
+  expect(existsSync(workdir)).toBe(true);
+});
+
+test("watchdog: a raised turn_timeout_ms raises the stuck-turn limit with it", async () => {
+  const ctx = makeCtx(30 * 60_000);
+  const sessionId = "00000000-0000-4000-8000-00000000ffff";
+  const workdir = `${TMP}/wd-long`;
+  mkdirSync(workdir, { recursive: true });
+
+  ctx.runtime.spawn({ sessionId, cwd: workdir, mode: "new" });
+  insertLiveSession(ctx, sessionId, workdir);
+  insertTurn(ctx, sessionId, Date.now() - 25 * 60_000); // long, but inside the 30 min timeout
+
+  await watchdogTick(ctx);
+
+  const row = ctx.db.raw
+    .query<{ status: string }, [string]>("SELECT status FROM sessions WHERE id = ?")
+    .get(sessionId);
+  expect(row?.status).toBe("live");
   expect(existsSync(workdir)).toBe(true);
 });
 
