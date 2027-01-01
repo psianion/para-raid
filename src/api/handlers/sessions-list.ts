@@ -11,6 +11,10 @@ interface SessionRow {
   updated_at: number;
   last_turn_at: number | null;
   recovery_expires_at: number | null;
+  mcp_bundle: string;
+  /** When the running turn started; null = idle. */
+  running_since: number | null;
+  queued_turns: number;
 }
 
 const DEFAULT_LIMIT = 50;
@@ -49,7 +53,9 @@ export const sessionsListHandler: Handler = async (req, ctx) => {
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
   const sql = `SELECT id, adapter_id, adapter_ref, status, cwd,
-                      created_at, updated_at, last_turn_at, recovery_expires_at
+                      created_at, updated_at, last_turn_at, recovery_expires_at, mcp_bundle,
+                      (SELECT MIN(dispatched_at) FROM turns WHERE session_id = sessions.id AND status = 'dispatching') AS running_since,
+                      (SELECT COUNT(*) FROM turns WHERE session_id = sessions.id AND status IN ('pending','queued')) AS queued_turns
                FROM sessions ${whereSql}
                ORDER BY created_at DESC
                LIMIT ?`;
@@ -58,5 +64,5 @@ export const sessionsListHandler: Handler = async (req, ctx) => {
   const rows = ctx.db.raw.query<SessionRow, typeof args>(sql).all(...args) as SessionRow[];
   const nextCursor = rows.length === limit ? rows[rows.length - 1].created_at : null;
 
-  return jsonResponse(200, { sessions: rows, next_cursor: nextCursor });
+  return jsonResponse(200, { sessions: rows, next_cursor: nextCursor, worker: ctx.config.worker });
 };

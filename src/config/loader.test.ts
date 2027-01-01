@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import { loadConfig } from "./loader";
-import { writeFileSync, mkdirSync, rmSync } from "fs";
+import { appendFileSync, writeFileSync, mkdirSync, rmSync } from "fs";
 import { join } from "path";
 import { homedir } from "os";
 
@@ -119,6 +119,31 @@ mode = "none"
   expect(config.daemon.socket_path).toBe("/tmp/test.sock");
   expect(config.concurrency.max_concurrent_turns).toBe(3);
   expect(config.claude.allowed_versions).toEqual(["2.1.109"]);
+});
+
+test("PARARAID_PROFILE lays that profile over the base config", () => {
+  const p = writeConfig(`socket_path = "/tmp/s.sock"\ndata_dir = "/tmp/d"`);
+  appendFileSync(p, `
+[profiles.small.worker]
+label = "Small model"
+notify = true
+
+[profiles.small.concurrency]
+max_concurrent_turns = 1
+`);
+  const base = loadConfig(p);
+  expect(base.worker).toEqual({ label: "", notify: false });
+  expect(base.concurrency.max_concurrent_turns).toBe(3);
+  try {
+    process.env.PARARAID_PROFILE = "small";
+    const small = loadConfig(p);
+    expect(small.worker).toEqual({ label: "Small model", notify: true });
+    expect(small.concurrency).toMatchObject({ max_concurrent_turns: 1, max_total_sessions: 10 });
+    process.env.PARARAID_PROFILE = "missing";
+    expect(() => loadConfig(p)).toThrow(/profiles\.missing/);
+  } finally {
+    delete process.env.PARARAID_PROFILE;
+  }
 });
 
 test("rejects invalid config", () => {

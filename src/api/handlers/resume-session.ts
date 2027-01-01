@@ -84,7 +84,7 @@ export const resumeSessionHandler: Handler = async (req, ctx) => {
       sessionId: data.session_id,
       adapterId: sess.adapter_id,
       webhookUrl: sess.webhook_url,
-      payload: { session_id: data.session_id },
+      payload: { session_id: data.session_id, worker: ctx.config.worker },
     });
     return jsonResponse(200, { session_id: data.session_id, status: "live" });
   }

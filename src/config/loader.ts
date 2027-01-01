@@ -25,9 +25,22 @@ function expandPath(value: string): string {
   return expanded;
 }
 
+type Table = Record<string, unknown>;
+
+// PARARAID_PROFILE=name lays [profiles.name.<section>] keys over the base sections.
+function applyProfile(parsed: Table): Table {
+  const { profiles, ...base } = parsed;
+  const name = process.env.PARARAID_PROFILE;
+  if (!name) return base;
+  const profile = (profiles as Record<string, Record<string, Table>> | undefined)?.[name];
+  if (!profile) throw new Error(`config: no [profiles.${name}] section`);
+  for (const [section, values] of Object.entries(profile)) base[section] = { ...(base[section] as Table), ...values };
+  return base;
+}
+
 export function loadConfig(path: string): ParaRaidConfig {
   const raw = readFileSync(path, "utf-8");
-  const parsed = parse(raw);
+  const parsed = applyProfile(parse(raw));
   const config = ConfigSchema.parse(parsed) as ParaRaidConfig;
   config.daemon.socket_path = expandPath(config.daemon.socket_path);
   config.daemon.data_dir = expandPath(config.daemon.data_dir);

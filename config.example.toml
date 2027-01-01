@@ -59,3 +59,16 @@ webhook_url = "http://localhost/api/webhooks/para-raid"
 # identity SOLELY from this token, so each adapter MUST have its own. Generate
 # one per adapter (e.g. `openssl rand -hex 32`) and keep this file private.
 token = "replace-with-a-unique-per-adapter-secret"
+
+# What workers run on. Sent to adapters, which show the label and, with notify,
+# announce each session that starts on it.
+[worker]
+label = ""
+notify = false
+
+# Optional named overrides: PARARAID_PROFILE=small starts the daemon with these
+# keys laid over the sections above. Any section can be overridden.
+# [profiles.small.worker]
+# label = "Small model"
+# [profiles.small.concurrency]
+# max_concurrent_turns = 1

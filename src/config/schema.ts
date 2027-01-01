@@ -14,6 +14,11 @@ export const ConfigSchema = z.object({
     model: z.string().default(""),
     extra_args: z.array(z.string()).default([]),
   }).default({}),
+  // What workers run on, passed to adapters so they can show or announce it.
+  worker: z.object({
+    label: z.string().default(""),
+    notify: z.boolean().default(false),
+  }).default({}),
   concurrency: z.object({
     max_concurrent_turns: z.number().int().min(1).max(20),
     max_total_sessions: z.number().int().min(1).max(200),
