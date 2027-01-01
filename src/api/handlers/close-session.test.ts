@@ -76,6 +76,17 @@ test("close_session returns 200 closing, then closes the worker, removes the wor
   expect(ev.map((e) => e.event_type)).toContain("session_closed");
 });
 
+test("close_session interrupts a running turn, and only then", async () => {
+  for (const status of ["dispatching", "completed"]) {
+    const ctx = makeCtx();
+    const sessionId = "00000000-0000-4000-8000-00000000bbbb";
+    insertLive(ctx, sessionId);
+    ctx.db.raw.run("INSERT INTO turns (id, session_id, status, prompt_sha256, created_at) VALUES ('t1',?,?,'x',1)", [sessionId, status]);
+    await closeSessionHandler(post({ session_id: sessionId }), ctx, {});
+    expect(ctx.runtime.workers.get(sessionId)!.interrupts).toBe(status === "dispatching" ? 1 : 0);
+  }
+});
+
 test("close_session returns 404 for unknown session", async () => {
   const ctx = makeCtx();
   const res = await closeSessionHandler(post({ session_id: "00000000-0000-4000-8000-000000000000" }), ctx, {});

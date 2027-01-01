@@ -98,6 +98,8 @@ export interface ParaRaidConfig {
     /** Extra CLI args appended to every worker launch. */
     extra_args: string[];
   };
+  /** What workers run on, passed to adapters so they can show or announce it. */
+  worker: { label: string; notify: boolean };
   concurrency: { max_concurrent_turns: number; max_total_sessions: number; turn_timeout_ms: number };
   recovery: { grace_window_ms: number };
   publisher: { retry_window_ms: number; backoff_ms: number[] };

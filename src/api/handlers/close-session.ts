@@ -15,6 +15,12 @@ export const closeSessionHandler: Handler = async (req, ctx) => {
   if (!sess) return errorResponse(404, "not_found", "no live session with that id", ctx.requestId);
   assertOwnership(ctx, sess.adapter_id);
 
+  // Stop a running turn first: closing stdin alone lets it work on until closeSession's timeout.
+  const busy = ctx.db.raw.query("SELECT 1 FROM turns WHERE session_id = ? AND status = 'dispatching'").get(parsed.data.session_id);
+  if (busy) {
+    try { ctx.runtime.get(parsed.data.session_id)?.interrupt(); } catch { /* worker already gone */ }
+  }
+
   // Async close; respond immediately. closeSession returns once the worker
   // has actually exited (or been killed), so no teardown poll is needed.
   (async () => {

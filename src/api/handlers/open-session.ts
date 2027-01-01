@@ -87,7 +87,7 @@ export const openSessionHandler: Handler = async (req, ctx) => {
         sessionId, cwd: workdir, mcpConfigPath,
       });
       ctx.db.raw.run("UPDATE sessions SET status = 'live', updated_at = ? WHERE id = ?", [Date.now(), sessionId]);
-      enqueueWebhook(ctx.db, { eventType: "session_live", sessionId, adapterId, webhookUrl, payload: { session_id: sessionId } });
+      enqueueWebhook(ctx.db, { eventType: "session_live", sessionId, adapterId, webhookUrl, payload: { session_id: sessionId, worker: ctx.config.worker } });
 
       const reply = await ctx.dispatcher.enqueue({
         session_id: sessionId, turn_id: turnId, prompt: data.prompt,

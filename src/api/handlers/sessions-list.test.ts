@@ -21,7 +21,7 @@ function makeCtx(overrides: Partial<HandlerCtx> = {}): HandlerCtx {
   const runtime = createFakeRuntime(bus);
   const modeController = createModeController();
   const dispatcher = createDispatcher({ maxConcurrentTurns: 3, onDispatch: async () => "stub" });
-  const config = { daemon: { socket_path: "/tmp/x.sock", data_dir: TMP }, adapters: {} } as unknown as ParaRaidConfig;
+  const config = { daemon: { socket_path: "/tmp/x.sock", data_dir: TMP }, worker: { label: "Small model", notify: true }, adapters: {} } as unknown as ParaRaidConfig;
   return {
     db, bus, runtime, modeController, dispatcher, config,
     logger: NOOP_LOGGER,
@@ -50,6 +50,24 @@ test("sessions_list returns sessions ordered by created_at DESC with default lim
   const body = await res.json() as any;
   expect(body.sessions.map((s: any) => s.id)).toEqual(["s3", "s2", "s1"]);
   expect(body.next_cursor).toBeNull();
+});
+
+test("sessions_list reports the running turn, queued turns and the worker label", async () => {
+  const ctx = makeCtx();
+  insertSess(ctx, "busy", "test", "live", 2000);
+  insertSess(ctx, "idle", "test", "live", 1000);
+  const turn = (id: string, sid: string, status: string, dispatched: number | null) => ctx.db.raw.run(
+    "INSERT INTO turns (id, session_id, status, prompt_sha256, created_at, dispatched_at) VALUES (?,?,?,?,?,?)",
+    [id, sid, status, "x", 1, dispatched],
+  );
+  turn("t1", "busy", "dispatching", 5000);
+  turn("t2", "busy", "queued", null);
+  turn("t3", "idle", "completed", 4000);
+
+  const body = await (await sessionsListHandler(new Request("http://x/v1/sessions"), ctx, {})).json() as any;
+  expect(body.worker).toEqual({ label: "Small model", notify: true });
+  expect(body.sessions[0]).toMatchObject({ id: "busy", running_since: 5000, queued_turns: 1 });
+  expect(body.sessions[1]).toMatchObject({ id: "idle", running_since: null, queued_turns: 0 });
 });
 
 test("sessions_list filters by adapter_id and status", async () => {
