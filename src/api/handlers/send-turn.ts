@@ -3,6 +3,7 @@ import { randomUUID, createHash } from "crypto";
 import { assertOwnership, type Handler } from "../router";
 import { jsonResponse, errorResponse } from "../envelope";
 import { enqueueWebhook } from "../../publisher/enqueue";
+import { changedFiles } from "../../workdir/files";
 
 const Req = z.object({
   session_id: z.string().uuid(),
@@ -46,14 +47,15 @@ export const sendTurnHandler: Handler = async (req, ctx) => {
   // text when claude leaves `result` empty.
   (async () => {
     try {
+      let startedAt = Date.now();
       const reply = await ctx.dispatcher.enqueue({
         session_id: data.session_id,
         turn_id: turnId,
         prompt: data.prompt,
-        onStart: () => ctx.db.raw.run(
-          "UPDATE turns SET status = 'dispatching', dispatched_at = ? WHERE id = ?",
-          [Date.now(), turnId],
-        ),
+        onStart: () => {
+          startedAt = Date.now();
+          ctx.db.raw.run("UPDATE turns SET status = 'dispatching', dispatched_at = ? WHERE id = ?", [startedAt, turnId]);
+        },
       });
 
       ctx.db.raw.run(
@@ -65,7 +67,7 @@ export const sendTurnHandler: Handler = async (req, ctx) => {
         sessionId: data.session_id,
         adapterId: sess.adapter_id,
         webhookUrl: sess.webhook_url,
-        payload: { session_id: data.session_id, turn_id: turnId, reply: reply ?? "" },
+        payload: { session_id: data.session_id, turn_id: turnId, reply: reply ?? "", files: changedFiles(sess.cwd, startedAt) },
       });
     } catch (err) {
       ctx.logger.error("send_turn.async_failed", { session_id: data.session_id, turn_id: turnId, error: String(err) });

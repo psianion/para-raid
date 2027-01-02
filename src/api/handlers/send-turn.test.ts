@@ -1,5 +1,5 @@
 import { test, expect, beforeEach, afterEach } from "bun:test";
-import { mkdirSync, rmSync } from "fs";
+import { mkdirSync, rmSync, utimesSync, writeFileSync } from "fs";
 import { sendTurnHandler } from "./send-turn";
 import { createDb } from "../../db";
 import { createEventBus } from "../../events/bus";
@@ -55,6 +55,14 @@ test("send_turn returns 202, INSERTs a turns row, and enqueues turn_replied", as
   const sid = "11111111-1111-4111-8111-111111111111";
   insertLiveSession(ctx, sid);
 
+  mkdirSync(`${TMP}/cwd-${sid}`, { recursive: true });
+  writeFileSync(`${TMP}/cwd-${sid}/old.md`, "before the turn");
+  utimesSync(`${TMP}/cwd-${sid}/old.md`, 1000, 1000);
+  ctx.dispatcher = createDispatcher({
+    maxConcurrentTurns: 1,
+    onDispatch: async () => { writeFileSync(`${TMP}/cwd-${sid}/new.md`, "hi"); return "stub-reply"; },
+  });
+
   const req = new Request("http://x/v1/send_turn", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -83,6 +91,7 @@ test("send_turn returns 202, INSERTs a turns row, and enqueues turn_replied", as
   const payload = JSON.parse(wh!.payload_json);
   expect(payload.turn_id).toBe(body.turn_id);
   expect(payload.reply).toBe("stub-reply");
+  expect(payload.files).toEqual([{ path: "new.md", size: 2 }]);
 });
 
 test("send_turn returns 404 session_not_live for unknown or non-live sessions", async () => {

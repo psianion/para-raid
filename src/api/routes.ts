@@ -11,6 +11,7 @@ import { resumeHandler } from "./handlers/resume";
 import { statusHandler } from "./handlers/status";
 import { sessionsListHandler } from "./handlers/sessions-list";
 import { sessionsShowHandler } from "./handlers/sessions-show";
+import { sessionFileHandler } from "./handlers/session-file";
 import { statsHandler } from "./handlers/stats";
 import { deadLettersListHandler, deadLettersAckHandler } from "./handlers/dead-letters";
 
@@ -26,6 +27,7 @@ export const routes: Route[] = [
   { method: "GET",  pattern: /^\/v1\/status$/,                handler: withMiddleware(statusHandler) },
   { method: "GET",  pattern: /^\/v1\/sessions$/,              handler: withMiddleware(sessionsListHandler) },
   { method: "GET",  pattern: /^\/v1\/sessions\/(?<id>[^/]+)$/, handler: withMiddleware(sessionsShowHandler) },
+  { method: "GET",  pattern: /^\/v1\/sessions\/(?<id>[^/]+)\/file$/, handler: withMiddleware(sessionFileHandler) },
   { method: "GET",  pattern: /^\/v1\/stats$/,                 handler: withMiddleware(statsHandler) },
   { method: "GET",  pattern: /^\/v1\/dead_letters$/,          handler: withMiddleware(deadLettersListHandler) },
   { method: "POST", pattern: /^\/v1\/dead_letters\/ack$/,     handler: withMiddleware(deadLettersAckHandler) },

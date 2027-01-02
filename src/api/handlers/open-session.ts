@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { randomUUID, createHash } from "crypto";
+import { changedFiles } from "../../workdir/files";
 import { provisionWorkdir } from "../../workdir";
 import { renderMcpJson } from "../../bundles/renderer";
 import { launchSession } from "../../sessions/launcher";
@@ -89,12 +90,16 @@ export const openSessionHandler: Handler = async (req, ctx) => {
       ctx.db.raw.run("UPDATE sessions SET status = 'live', updated_at = ? WHERE id = ?", [Date.now(), sessionId]);
       enqueueWebhook(ctx.db, { eventType: "session_live", sessionId, adapterId, webhookUrl, payload: { session_id: sessionId, worker: ctx.config.worker } });
 
+      let startedAt = Date.now();
       const reply = await ctx.dispatcher.enqueue({
         session_id: sessionId, turn_id: turnId, prompt: data.prompt,
-        onStart: () => ctx.db.raw.run("UPDATE turns SET status = 'dispatching', dispatched_at = ? WHERE id = ?", [Date.now(), turnId]),
+        onStart: () => {
+          startedAt = Date.now();
+          ctx.db.raw.run("UPDATE turns SET status = 'dispatching', dispatched_at = ? WHERE id = ?", [startedAt, turnId]);
+        },
       });
       ctx.db.raw.run("UPDATE turns SET status = 'completed', completed_at = ? WHERE id = ?", [Date.now(), turnId]);
-      enqueueWebhook(ctx.db, { eventType: "turn_replied", sessionId, adapterId, webhookUrl, payload: { session_id: sessionId, turn_id: turnId, reply } });
+      enqueueWebhook(ctx.db, { eventType: "turn_replied", sessionId, adapterId, webhookUrl, payload: { session_id: sessionId, turn_id: turnId, reply, files: changedFiles(workdir, startedAt) } });
     } catch (err) {
       ctx.logger.error("open_session.async_failed", { session_id: sessionId, error: String(err) });
       ctx.db.raw.run("UPDATE sessions SET status = 'dead', updated_at = ? WHERE id = ?", [Date.now(), sessionId]);
